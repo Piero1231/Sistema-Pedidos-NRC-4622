@@ -1,0 +1,808 @@
+{
+  "info": {
+    "_postman_id": "9dcd5c3e-75e1-4e0e-82c3-1d8bda5a0031",
+    "name": "Sistema Pedidos EI Automatizado C1-C7 - URLs corregidas",
+    "description": "Coleccion integral para la evaluacion. Verifica catalogo, stock, que Gateway no publique POST de reserva, cinco endpoints Actuator, creacion automatica de pedido, revision, duplicado, validaciones, filtros y estadisticas. Ejecutar en orden con una iteracion.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Consultar catalogo de inventario",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Catalogo responde 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Respuesta es una lista JSON\", () => {",
+              "  pm.response.to.be.json;",
+              "  pm.expect(pm.response.json()).to.be.an(\"array\");",
+              "});",
+              "pm.test(\"El producto de prueba existe\", () => {",
+              "  const codigo = pm.environment.get(\"productoCodigo\");",
+              "  const producto = pm.response.json().find(p => p.codigo === codigo);",
+              "  pm.expect(producto, \"producto configurado en el entorno\").to.exist;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:18080/api/v1/inventario/productos",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "18080",
+          "path": [
+            "api",
+            "v1",
+            "inventario",
+            "productos"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 - Consultar stock antes de intento de reserva",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Consulta de stock responde 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Stock inicial es numerico\", () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(d.codigo).to.eql(pm.environment.get(\"productoCodigo\"));",
+              "  pm.expect(d.stock).to.be.a(\"number\");",
+              "  pm.environment.set(\"stockAntesReservaNoPublicada\", String(d.stock));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:18080/api/v1/inventario/productos/codigo/{{productoCodigo}}/stock",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "18080",
+          "path": [
+            "api",
+            "v1",
+            "inventario",
+            "productos",
+            "codigo",
+            "{{productoCodigo}}",
+            "stock"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 - Reserva no publicada por Gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Gateway no publica POST de reserva\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:18080/api/v1/inventario/productos/codigo/{{productoCodigo}}/reservas",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "18080",
+          "path": [
+            "api",
+            "v1",
+            "inventario",
+            "productos",
+            "codigo",
+            "{{productoCodigo}}",
+            "reservas"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cantidad\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 - Verificar que el stock no cambio",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Consulta posterior responde 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"El intento rechazado no modifico stock\", () => {",
+              "  const inicial = Number(pm.environment.get(\"stockAntesReservaNoPublicada\"));",
+              "  const actual = pm.response.json().stock;",
+              "  pm.expect(actual).to.eql(inicial);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:18080/api/v1/inventario/productos/codigo/{{productoCodigo}}/stock",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "18080",
+          "path": [
+            "api",
+            "v1",
+            "inventario",
+            "productos",
+            "codigo",
+            "{{productoCodigo}}",
+            "stock"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 - Health Eureka",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Actuator responde 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Estado de salud UP\", () => pm.expect(pm.response.json().status).to.eql(\"UP\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:8761/actuator/health",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8761",
+          "path": [
+            "actuator",
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 - Health Gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Actuator responde 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Estado de salud UP\", () => pm.expect(pm.response.json().status).to.eql(\"UP\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:18080/actuator/health",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "18080",
+          "path": [
+            "actuator",
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 - Health Pedidos",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Actuator responde 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Estado de salud UP\", () => pm.expect(pm.response.json().status).to.eql(\"UP\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:8085/actuator/health",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8085",
+          "path": [
+            "actuator",
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "08 - Health Reportes",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Actuator responde 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Estado de salud UP\", () => pm.expect(pm.response.json().status).to.eql(\"UP\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:8083/pedidos-reportes-service/actuator/health",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8083",
+          "path": [
+            "pedidos-reportes-service",
+            "actuator",
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "09 - Health Web Client",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Actuator responde 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Estado de salud UP\", () => pm.expect(pm.response.json().status).to.eql(\"UP\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:8081/sistema-pedidos/actuator/health",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8081",
+          "path": [
+            "sistema-pedidos",
+            "actuator",
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "10 - Crear pedido de prueba",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:18080/api/v1/pedidos",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "18080",
+          "path": [
+            "api",
+            "v1",
+            "pedidos"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cliente\": \"{{clientePrueba}}\",\n  \"productoCodigo\": \"{{productoCodigo}}\",\n  \"cantidad\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set(\"clientePrueba\", \"POSTMAN EI \" + Date.now());",
+              "pm.environment.set(\"pedidoId\", \"\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Pedido creado con 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Respuesta contiene ID\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data).to.have.property(\"id\");",
+              "  pm.environment.set(\"pedidoId\", String(data.id));",
+              "});",
+              "pm.test(\"Pedido tiene total positivo\", () => pm.expect(Number(pm.response.json().total)).to.be.above(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 - Registrar revision valida",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:18080/api/v1/pedidos/{{pedidoId}}/revisiones",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "18080",
+          "path": [
+            "api",
+            "v1",
+            "pedidos",
+            "{{pedidoId}}",
+            "revisiones"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"Revision automatizada Postman\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Revision creada con 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"La revision corresponde al pedido\", () => {",
+              " const d=pm.response.json();",
+              " pm.expect(String(d.pedidoId)).to.eql(pm.environment.get(\"pedidoId\"));",
+              " pm.expect(d.observacion).to.eql(\"Revision automatizada Postman\");",
+              "});",
+              "pm.environment.set(\"revisionCreada\", \"true\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 - Revisar duplicado",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:18080/api/v1/pedidos/{{pedidoId}}/revisiones",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "18080",
+          "path": [
+            "api",
+            "v1",
+            "pedidos",
+            "{{pedidoId}}",
+            "revisiones"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"Intento duplicado Postman\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Duplicado devuelve 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Respuesta explica el conflicto\", () => pm.expect(pm.response.json().detail).to.include(\"revisado\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 - Observacion vacia",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:18080/api/v1/pedidos/{{pedidoId}}/revisiones",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "18080",
+          "path": [
+            "api",
+            "v1",
+            "pedidos",
+            "{{pedidoId}}",
+            "revisiones"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"   \"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Observacion vacia devuelve 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 - Pedido inexistente",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:18080/api/v1/pedidos/99999999/revisiones",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "18080",
+          "path": [
+            "api",
+            "v1",
+            "pedidos",
+            "99999999",
+            "revisiones"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"Pedido inexistente de prueba\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"ID inexistente devuelve 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 - Estado invalido",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:18080/api/v1/reportes/revisiones?estado=INVALIDO",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "18080",
+          "path": [
+            "api",
+            "v1",
+            "reportes",
+            "revisiones"
+          ],
+          "query": [
+            {
+              "key": "estado",
+              "value": "INVALIDO"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado invalido devuelve 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Mensaje indica estados permitidos\", () => pm.expect(pm.response.json().error).to.include(\"PENDIENTE\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 - Listado filtrado REVISADO",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:18080/api/v1/reportes/revisiones?estado=REVISADO",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "18080",
+          "path": [
+            "api",
+            "v1",
+            "reportes",
+            "revisiones"
+          ],
+          "query": [
+            {
+              "key": "estado",
+              "value": "REVISADO"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Listado revisado devuelve 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Respuesta es una lista\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));",
+              "pm.test(\"El pedido creado aparece revisado\", () => {",
+              " const id=pm.environment.get(\"pedidoId\");",
+              " const found=pm.response.json().find(x=>String(x.pedidoId)===id);",
+              " pm.expect(found, \"pedido de esta ejecución\").to.exist;",
+              " pm.expect(found.revisado).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 - Resumen de revisiones",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:18080/api/v1/reportes/estadisticas/revisiones",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "18080",
+          "path": [
+            "api",
+            "v1",
+            "reportes",
+            "estadisticas",
+            "revisiones"
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Resumen devuelve 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Resumen contiene contadores\", () => {",
+              " const d=pm.response.json();",
+              " pm.expect(d.totalPedidos).to.be.a(\"number\");",
+              " pm.expect(d.totalRevisados).to.be.a(\"number\");",
+              " pm.expect(d.totalPendientes).to.eql(d.totalPedidos-d.totalRevisados);",
+              " pm.expect(d.porcentajeRevisado).to.be.a(\"number\");",
+              " pm.expect(d.porcentajeRevisado).to.be.within(0,100);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
