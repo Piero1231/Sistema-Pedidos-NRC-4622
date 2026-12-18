@@ -1,0 +1,76 @@
+
+server:
+  port: 18080
+
+spring:
+  application:
+    name: api-gateway
+
+  main:
+    web-application-type: servlet
+
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 5s
+
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+
+            # Revisión de pedidos: registrar
+            - id: pedidos-revisiones
+              uri: lb://pedidos-service
+              predicates:
+                - Path=/api/v1/pedidos/{id}/revisiones
+                - Method=POST
+
+            # Revisión de pedidos: listar
+            - id: listar-revisiones
+              uri: lb://pedidos-service
+              predicates:
+                - Path=/api/v1/revisiones
+                - Method=GET
+
+            # Revisión de pedidos: consultar estado
+            - id: estado-revision
+              uri: lb://pedidos-service
+              predicates:
+                - Path=/api/v1/pedidos/{id}/revisiones/estado
+                - Method=GET
+
+            # Pedidos
+            - id: pedidos
+              uri: lb://pedidos-service
+              predicates:
+                - Path=/api/v1/pedidos
+                - Method=GET,POST
+
+            # Reportes
+            - id: reportes
+              uri: lb://pedidos-reportes-service
+              predicates:
+                - Path=/api/v1/reportes,/api/v1/reportes/**
+                - Method=GET
+              filters:
+                - 'RewritePath=/api/v1/reportes(?<r>.*), /pedidos-reportes-service/api/v1/pedidos$\{r}'
+
+            # Catálogo de inventario
+            - id: inventario-productos
+              uri: ${INVENTARIO_ORIGIN:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/inventario/productos
+                - Method=GET
+              filters:
+                - SetPath=/inventario-service/api/inventario/productos
+
+            # Consulta de stock por código
+            - id: inventario-stock
+              uri: ${INVENTARIO_ORIGIN:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/inventario/productos/codigo/{codigo}/stock
+                - Method=GET
+              filters:
+                - SetPath=/inventario-service/api/inventario/productos/codigo/{codigo}/stock

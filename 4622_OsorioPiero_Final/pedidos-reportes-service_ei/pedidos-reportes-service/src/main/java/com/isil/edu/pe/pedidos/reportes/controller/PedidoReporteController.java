@@ -1,0 +1,105 @@
+
+package com.isil.edu.pe.pedidos.reportes.controller;
+
+import com.isil.edu.pe.pedidos.reportes.controller.dto.PedidoResponse;
+import com.isil.edu.pe.pedidos.reportes.controller.dto.ProductoVendidoDto;
+import com.isil.edu.pe.pedidos.reportes.controller.dto.ResumenPedidosDto;
+import com.isil.edu.pe.pedidos.reportes.controller.dto.PedidoRevisionReporteDto;
+import com.isil.edu.pe.pedidos.reportes.controller.dto.EstadisticasRevisionesDto;
+import com.isil.edu.pe.pedidos.reportes.service.PedidoReporteService;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/pedidos")
+public class PedidoReporteController {
+
+  private final PedidoReporteService reporteService;
+
+  public PedidoReporteController(PedidoReporteService reporteService) {
+    this.reporteService = reporteService;
+  }
+
+  @GetMapping(
+          value = "/revisiones",
+          produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<?> listarRevisiones(
+          @RequestParam(defaultValue = "TODOS") String estado) {
+
+    try {
+      List<PedidoRevisionReporteDto> resultado =
+              reporteService.listarRevisiones(estado);
+
+      return ResponseEntity.ok(resultado);
+
+    } catch (IllegalArgumentException e) {
+      return ResponseEntity.badRequest()
+              .body(java.util.Map.of("error", e.getMessage()));
+
+    } catch (IllegalStateException e) {
+      return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+              .body(java.util.Map.of("error",
+                      "El servicio de pedidos no está disponible."));
+    }
+  }
+
+  @GetMapping(
+          value = "/estadisticas/revisiones",
+          produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<?> obtenerEstadisticasRevisiones() {
+    try {
+      EstadisticasRevisionesDto resultado =
+              reporteService.obtenerEstadisticasRevisiones();
+
+      return ResponseEntity.ok(resultado);
+
+    } catch (IllegalStateException e) {
+      return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+              .body(java.util.Map.of("error",
+                      "El servicio de pedidos no está disponible."));
+    }
+  }
+
+  @GetMapping(
+          value = "/estadisticas/resumen",
+          produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<ResumenPedidosDto> obtenerResumen() {
+    return ResponseEntity.ok(
+            ResumenPedidosDto.from(reporteService.obtenerResumen()));
+  }
+
+  @GetMapping(
+          value = "/estadisticas/productos",
+          produces = MediaType.APPLICATION_JSON_VALUE)
+  public List<ProductoVendidoDto> listarProductosMasVendidos() {
+    return reporteService.listarProductosMasVendidos()
+            .stream()
+            .map(ProductoVendidoDto::from)
+            .toList();
+  }
+
+  @GetMapping(
+          value = "/{id}",
+          produces = MediaType.APPLICATION_JSON_VALUE)
+  public PedidoResponse obtenerPorId(@PathVariable long id) {
+    return PedidoResponse.from(reporteService.obtenerPorId(id));
+  }
+
+  @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+  public List<PedidoResponse> listarPedidosPorCliente(
+          @RequestParam String cliente) {
+    return reporteService.buscarPorCliente(cliente)
+            .stream()
+            .map(PedidoResponse::from)
+            .toList();
+  }
+}
